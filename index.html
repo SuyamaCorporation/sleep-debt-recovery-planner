@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>睡眠負債 回復プランナー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: 'Hiragino Sans', 'Meiryo', sans-serif; background: #0f172a; color: #e2e8f0; }
+  .card { background: #1e293b; border: 1px solid #334155; }
+  .slider-track { background: linear-gradient(to right, #10b981, #f59e0b, #ef4444); }
+  canvas { display: block; }
+</style>
+</head>
+<body class="min-h-screen">
+
+<header class="bg-slate-900 border-b border-slate-700 py-4 px-6">
+  <div class="max-w-5xl mx-auto flex items-center gap-3">
+    <span class="text-3xl">🌙</span>
+    <div>
+      <h1 class="text-2xl font-bold text-white">睡眠負債 回復プランナー</h1>
+      <p class="text-slate-400 text-sm">過去1週間の睡眠を分析し、負債量と回復プランを算出</p>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-5xl mx-auto p-4 space-y-4">
+  <!-- 個人設定 -->
+  <div class="card rounded-xl p-5">
+    <h2 class="font-bold text-lg text-slate-200 mb-4">👤 個人設定</h2>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">年齢</label>
+        <input id="age" type="number" value="30" min="10" max="80" class="w-full bg-slate-700 border border-slate-600 rounded px-3 py-2 text-sm text-white" aria-label="年齢">
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">性別</label>
+        <select id="gender" class="w-full bg-slate-700 border border-slate-600 rounded px-3 py-2 text-sm text-white" aria-label="性別">
+          <option value="male">男性</option>
+          <option value="female">女性</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">推奨睡眠時間</label>
+        <div id="recommendedSleep" class="bg-slate-700 border border-slate-600 rounded px-3 py-2 text-sm text-emerald-400 font-bold">8時間</div>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">入力単位</label>
+        <select id="inputMode" class="w-full bg-slate-700 border border-slate-600 rounded px-3 py-2 text-sm text-white" aria-label="入力モード">
+          <option value="direct">直接（時間）</option>
+          <option value="time">就寝/起床時刻</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- 睡眠時間入力 -->
+  <div class="card rounded-xl p-5">
+    <h2 class="font-bold text-lg text-slate-200 mb-4">📅 過去7日間の睡眠時間</h2>
+    <div id="sleepInputs" class="space-y-3"></div>
+  </div>
+
+  <!-- 結果 -->
+  <div id="results" class="hidden space-y-4">
+    <!-- サマリ -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="card rounded-xl p-4 text-center">
+        <div class="text-xs text-slate-400 mb-1">総睡眠負債</div>
+        <div id="totalDebt" class="text-3xl font-bold text-red-400">0h</div>
+      </div>
+      <div class="card rounded-xl p-4 text-center">
+        <div class="text-xs text-slate-400 mb-1">平均睡眠</div>
+        <div id="avgSleep" class="text-3xl font-bold text-blue-400">0h</div>
+      </div>
+      <div class="card rounded-xl p-4 text-center">
+        <div class="text-xs text-slate-400 mb-1">認知機能</div>
+        <div id="cogScore" class="text-3xl font-bold text-amber-400">100%</div>
+      </div>
+      <div class="card rounded-xl p-4 text-center">
+        <div class="text-xs text-slate-400 mb-1">回復日数</div>
+        <div id="recoveryDays" class="text-3xl font-bold text-emerald-400">0日</div>
+      </div>
+    </div>
+
+    <!-- 認知機能スライダー -->
+    <div class="card rounded-xl p-5">
+      <h3 class="font-bold text-slate-200 mb-3">🧠 推定認知機能レベル</h3>
+      <div class="relative h-6 rounded-full overflow-hidden slider-track">
+        <div id="cogBar" class="absolute inset-y-0 right-0 bg-slate-900 bg-opacity-70 transition-all duration-700"></div>
+      </div>
+      <div class="flex justify-between text-xs text-slate-400 mt-1">
+        <span>重篤な障害</span><span>やや低下</span><span>良好</span><span>最高</span>
+      </div>
+      <p id="cogDesc" class="text-sm text-slate-300 mt-3 p-3 bg-slate-700 rounded"></p>
+    </div>
+
+    <!-- グラフ -->
+    <div class="card rounded-xl p-5">
+      <h3 class="font-bold text-slate-200 mb-3">📊 睡眠履歴グラフ</h3>
+      <canvas id="sleepChart" height="200"></canvas>
+    </div>
+
+    <!-- 回復プラン -->
+    <div class="card rounded-xl p-5">
+      <h3 class="font-bold text-slate-200 mb-4">🗓 回復プラン</h3>
+      <div id="recoveryPlan" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <button id="calcBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl text-lg transition-colors">分析する</button>
+</main>
+
+<script>
+const DAYS = ['月曜日','火曜日','水曜日','木曜日','金曜日','土曜日','日曜日'];
+let sleepData = JSON.parse(localStorage.getItem('sleep-data') || 'null');
+
+function getRecommended(age, gender) {
+  if (age <= 17) return 9;
+  if (age <= 25) return 8;
+  if (age <= 64) return gender === 'female' ? 7.5 : 7;
+  return 7;
+}
+
+function updateRecommended() {
+  const age = parseInt(document.getElementById('age').value) || 30;
+  const gender = document.getElementById('gender').value;
+  const rec = getRecommended(age, gender);
+  document.getElementById('recommendedSleep').textContent = rec + '時間';
+  return rec;
+}
+
+function buildInputs() {
+  const mode = document.getElementById('inputMode').value;
+  const container = document.getElementById('sleepInputs');
+  const saved = sleepData || {};
+  container.innerHTML = '';
+  DAYS.forEach((day, i) => {
+    const val = saved[i] || {};
+    const div = document.createElement('div');
+    div.className = 'flex items-center gap-3 flex-wrap';
+    div.innerHTML = `<span class="w-16 text-sm text-slate-400">${day}</span>`;
+    if (mode === 'direct') {
+      div.innerHTML += `<div class="flex items-center gap-2">
+        <input type="number" id="sleep-${i}" value="${val.hours || ''}" min="0" max="16" step="0.5" placeholder="例: 7.5"
+          class="w-24 bg-slate-700 border border-slate-600 rounded px-3 py-2 text-sm text-white" aria-label="${day}の睡眠時間">
+        <span class="text-slate-400 text-sm">時間</span>
+      </div>`;
+    } else {
+      div.innerHTML += `<div class="flex items-center gap-2 flex-wrap">
+        <input type="time" id="bed-${i}" value="${val.bed || '23:00'}"
+          class="bg-slate-700 border border-slate-600 rounded px-3 py-2 text-sm text-white" aria-label="${day}の就寝時刻">
+        <span class="text-slate-400 text-xs">→</span>
+        <input type="time" id="wake-${i}" value="${val.wake || '07:00'}"
+          class="bg-slate-700 border border-slate-600 rounded px-3 py-2 text-sm text-white" aria-label="${day}の起床時刻">
+      </div>`;
+    }
+    container.appendChild(div);
+  });
+}
+
+function getSleepHours() {
+  const mode = document.getElementById('inputMode').value;
+  return DAYS.map((_, i) => {
+    if (mode === 'direct') {
+      return parseFloat(document.getElementById(`sleep-${i}`)?.value || 0) || 0;
+    } else {
+      const bed = document.getElementById(`bed-${i}`)?.value;
+      const wake = document.getElementById(`wake-${i}`)?.value;
+      if (!bed || !wake) return 0;
+      const [bh, bm] = bed.split(':').map(Number);
+      const [wh, wm] = wake.split(':').map(Number);
+      let hours = (wh * 60 + wm - (bh * 60 + bm)) / 60;
+      if (hours < 0) hours += 24;
+      return Math.max(0, hours);
+    }
+  });
+}
+
+function drawChart(hours, recommended) {
+  const canvas = document.getElementById('sleepChart');
+  canvas.width = canvas.parentElement.clientWidth - 40;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = 200;
+  ctx.clearRect(0, 0, W, H);
+
+  const padL = 40, padR = 10, padT = 20, padB = 30;
+  const chartW = W - padL - padR;
+  const chartH = H - padT - padB;
+  const maxH = 12, minH = 0;
+
+  // Grid
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1;
+  for (let h = 0; h <= maxH; h += 2) {
+    const y = padT + chartH - (h / maxH) * chartH;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillStyle = '#64748b'; ctx.font = '11px sans-serif';
+    ctx.fillText(h + 'h', 2, y + 4);
+  }
+
+  // Recommended line
+  const recY = padT + chartH - (recommended / maxH) * chartH;
+  ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+  ctx.beginPath(); ctx.moveTo(padL, recY); ctx.lineTo(W - padR, recY); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#10b981'; ctx.font = '11px sans-serif';
+  ctx.fillText('推奨' + recommended + 'h', W - padR - 60, recY - 4);
+
+  // Bars
+  const barW = (chartW / 7) * 0.6;
+  hours.forEach((h, i) => {
+    const x = padL + (i / 7) * chartW + (chartW / 7) * 0.2;
+    const barH = (h / maxH) * chartH;
+    const y = padT + chartH - barH;
+    ctx.fillStyle = h >= recommended ? '#3b82f6' : h >= recommended * 0.8 ? '#f59e0b' : '#ef4444';
+    ctx.fillRect(x, y, barW, barH);
+    // Label
+    ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+    ctx.fillText(DAYS[i].slice(0, 1), x + barW / 2 - 4, H - 10);
+    if (h > 0) {
+      ctx.fillStyle = '#e2e8f0'; ctx.font = '10px sans-serif';
+      ctx.fillText(h.toFixed(1), x, y - 3);
+    }
+  });
+}
+
+function calcAndShow() {
+  const age = parseInt(document.getElementById('age').value) || 30;
+  const gender = document.getElementById('gender').value;
+  const recommended = getRecommended(age, gender);
+  const hours = getSleepHours();
+
+  const debts = hours.map(h => Math.max(0, recommended - h));
+  const totalDebt = debts.reduce((a, b) => a + b, 0);
+  const avgSleep = hours.filter(h => h > 0).reduce((a, b) => a + b, 0) / (hours.filter(h => h > 0).length || 1);
+
+  // Cognitive function estimation (simplified)
+  const cogScore = Math.max(20, Math.min(100, 100 - totalDebt * 5));
+  const cogDescriptions = [
+    [80, '良好: 認知機能は正常範囲内です。集中力・記憶力・判断力に大きな問題はありません。'],
+    [60, 'やや低下: 注意力や記憶力に若干の低下が見られます。重要な判断は睡眠補充後に行うことを推奨します。'],
+    [40, '低下: 反応速度・判断力・感情コントロールに明らかな影響が出ています。運転や精密作業は要注意。'],
+    [0, '重篤な低下: 著しい認知機能障害状態です。緊急の睡眠回復が必要です。'],
+  ];
+  const cogDesc = cogDescriptions.find(([min]) => cogScore >= min);
+
+  document.getElementById('totalDebt').textContent = totalDebt.toFixed(1) + 'h';
+  document.getElementById('avgSleep').textContent = avgSleep.toFixed(1) + 'h';
+  document.getElementById('cogScore').textContent = Math.round(cogScore) + '%';
+  const recoveryDays = Math.ceil(totalDebt / 1.5);
+  document.getElementById('recoveryDays').textContent = recoveryDays + '日';
+  document.getElementById('cogBar').style.width = (100 - cogScore) + '%';
+  document.getElementById('cogDesc').textContent = cogDesc[1];
+
+  // Recovery plan
+  const plan = document.getElementById('recoveryPlan');
+  plan.innerHTML = '';
+  if (totalDebt <= 0) {
+    plan.innerHTML = '<p class="text-emerald-400 font-medium">✅ 睡眠負債なし！現在のペースを維持してください。</p>';
+  } else {
+    const items = [
+      { icon: '🌙', title: '毎日の微調整', desc: `就寝を15〜30分早め、推奨${recommended}時間を目指す。急激な変更は体内時計を乱すため段階的に。` },
+      { icon: '🛌', title: '週末の回復睡眠', desc: `週末に追加1〜2時間の睡眠で負債を解消。ただし2時間超えのだらだら寝は逆効果（社会的時差ぼけのリスク）。` },
+      { icon: '⏰', title: '回復目標期間', desc: `推奨ペース（1日+1.5h回復）で約${recoveryDays}日。就寝時間を毎日15分ずつ前倒しする作戦が現実的です。` },
+      { icon: '🚫', title: '避けるべき行動', desc: `カフェインのカットオフを15時に設定。スクリーンブルーライトは就寝90分前にオフ。週末の「寝だめ」は2時間以内に。` },
+    ];
+    items.forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'flex gap-3 p-3 bg-slate-700 rounded-lg';
+      div.innerHTML = `<span class="text-xl mt-0.5">${item.icon}</span><div><p class="font-medium text-slate-200">${item.title}</p><p class="text-sm text-slate-400 mt-1">${item.desc}</p></div>`;
+      plan.appendChild(div);
+    });
+  }
+
+  document.getElementById('results').classList.remove('hidden');
+  setTimeout(() => drawChart(hours, recommended), 100);
+
+  // Save
+  const saveObj = {};
+  DAYS.forEach((_, i) => { saveObj[i] = { hours: hours[i] }; });
+  localStorage.setItem('sleep-data', JSON.stringify(saveObj));
+  localStorage.setItem('sleep-profile', JSON.stringify({ age, gender }));
+}
+
+// Init
+document.getElementById('age').addEventListener('change', updateRecommended);
+document.getElementById('gender').addEventListener('change', updateRecommended);
+document.getElementById('inputMode').addEventListener('change', buildInputs);
+document.getElementById('calcBtn').addEventListener('click', calcAndShow);
+
+const savedProfile = JSON.parse(localStorage.getItem('sleep-profile') || '{}');
+if (savedProfile.age) document.getElementById('age').value = savedProfile.age;
+if (savedProfile.gender) document.getElementById('gender').value = savedProfile.gender;
+
+updateRecommended();
+buildInputs();
+</script>
+</body>
+</html>
